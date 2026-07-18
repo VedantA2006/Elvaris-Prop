@@ -12,6 +12,7 @@ import { toast } from '@/components/ui/toaster'
 interface Challenge {
   _id: string
   name: string
+  slug: string
   type: string
   pricing: Array<{ accountSize: number; price: number; originalPrice: number }>
 }
@@ -20,6 +21,7 @@ export default function CheckoutPage() {
   const router = useRouter()
   const searchParams = useSearchParams()
   const challengeId = searchParams.get('id')
+  const challengeSlug = searchParams.get('type')
   const sizeParam = searchParams.get('size')
   
   const [accountSize, setAccountSize] = useState<number>(sizeParam ? parseInt(sizeParam) : 0)
@@ -31,7 +33,7 @@ export default function CheckoutPage() {
     queryFn: () => axios.get('/api/challenges').then(r => r.data),
   })
 
-  const challenge = data?.challenges?.find(c => c._id === challengeId)
+  const challenge = data?.challenges?.find(c => c._id === challengeId || c.slug === challengeSlug)
   
   useEffect(() => {
     if (challenge && !accountSize) {
@@ -40,7 +42,7 @@ export default function CheckoutPage() {
   }, [challenge, accountSize])
 
   const validateCouponMutation = useMutation({
-    mutationFn: (code: string) => axios.post('/api/coupons/validate', { code, challengeId, accountSize }).then(r => r.data),
+    mutationFn: (code: string) => axios.post('/api/coupons/validate', { code, challengeId: challenge?._id, accountSize }).then(r => r.data),
     onSuccess: (res) => {
       setAppliedCoupon(res.coupon)
       toast({ title: 'Coupon Applied!', description: `Discount applied successfully.`, variant: 'success' })
@@ -53,7 +55,7 @@ export default function CheckoutPage() {
 
   const checkoutMutation = useMutation({
     mutationFn: () => axios.post('/api/orders', {
-      challengeId,
+      challengeId: challenge?._id,
       accountSize,
       couponCode: appliedCoupon?.code || coupon
     }).then(r => r.data),

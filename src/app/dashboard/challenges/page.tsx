@@ -2,11 +2,13 @@
 
 import { useState } from 'react'
 import { motion } from 'framer-motion'
+import Link from 'next/link'
 import { Target, Server, ChevronRight, Copy, Shield, CheckCircle2 } from 'lucide-react'
 import { formatCurrency } from '@/lib/utils'
 
 import { useQuery } from '@tanstack/react-query'
 import axios from 'axios'
+import { toast } from '@/components/ui/toaster'
 
 export default function MyChallengesPage() {
   const { data, isLoading } = useQuery({
@@ -85,16 +87,32 @@ export default function MyChallengesPage() {
                      <p style={{ color: '#A1A1AA', fontSize: '0.75rem' }}>{challenge.server}</p>
                    </div>
                  </div>
-                 <button style={{ background: 'transparent', border: '1px solid rgba(255,255,255,0.1)', color: '#fff', padding: '6px 12px', borderRadius: '6px', fontSize: '0.75rem', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer' }} onMouseEnter={e => e.currentTarget.style.background = 'rgba(255,255,255,0.05)'} onMouseLeave={e => e.currentTarget.style.background = 'transparent'}>
+                 <button 
+                   onClick={() => {
+                     navigator.clipboard.writeText(`Account: ${challenge.accountNumber}\nPassword: ${challenge.password || 'Hidden'}\nServer: ${challenge.server}`);
+                     toast({ title: 'Copied to clipboard', description: 'Your trading credentials have been copied.', variant: 'success' });
+                   }}
+                   style={{ background: 'transparent', border: '1px solid rgba(255,255,255,0.1)', color: '#fff', padding: '6px 12px', borderRadius: '6px', fontSize: '0.75rem', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer' }} 
+                   onMouseEnter={e => e.currentTarget.style.background = 'rgba(255,255,255,0.05)'} 
+                   onMouseLeave={e => e.currentTarget.style.background = 'transparent'}
+                 >
                    <Copy size={12} /> Credentials
                  </button>
                </div>
             </div>
 
             <div style={{ padding: '16px 24px', display: 'flex', justifyContent: 'flex-end' }}>
-              <button style={{ background: challenge.status === 'active' ? '#D4AF37' : '#222', border: 'none', color: challenge.status === 'active' ? '#050505' : '#6B7280', padding: '10px 20px', borderRadius: '8px', fontSize: '0.875rem', fontWeight: 700, cursor: challenge.status === 'active' ? 'pointer' : 'not-allowed', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                Open Dashboard <ChevronRight size={16} />
-              </button>
+              {(challenge.status === 'active' || challenge.status === 'assigned') ? (
+                <Link href={`/dashboard/challenges/${challenge._id}`} style={{ textDecoration: 'none' }}>
+                  <button style={{ background: '#D4AF37', border: 'none', color: '#050505', padding: '10px 20px', borderRadius: '8px', fontSize: '0.875rem', fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    Open Dashboard <ChevronRight size={16} />
+                  </button>
+                </Link>
+              ) : (
+                <button disabled style={{ background: '#222', border: 'none', color: '#6B7280', padding: '10px 20px', borderRadius: '8px', fontSize: '0.875rem', fontWeight: 700, cursor: 'not-allowed', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  Open Dashboard <ChevronRight size={16} />
+                </button>
+              )}
             </div>
           </motion.div>
         ))}

@@ -75,11 +75,12 @@ const UserSchema = new Schema<IUser>(
     timestamps: true,
     toJSON: {
       transform(_, ret) {
-        delete ret.password
-        delete ret.refreshTokens
-        delete ret.emailVerificationToken
-        delete ret.passwordResetToken
-        delete ret.twoFactorSecret
+        const r = ret as Record<string, unknown>
+        delete r.password
+        delete r.refreshTokens
+        delete r.emailVerificationToken
+        delete r.passwordResetToken
+        delete r.twoFactorSecret
         return ret
       },
     },

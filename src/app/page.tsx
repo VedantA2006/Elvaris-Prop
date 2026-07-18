@@ -9,12 +9,13 @@ import {
   Testimonials,
   FAQSection,
   LivePayoutFeed,
+  ScalingPlan,
 } from '@/components/landing/FeatureSections'
 
 export const metadata: Metadata = {
-  title: 'Elvaris | Elite Proprietary Trading Firm — Get Funded Up to $200K',
+  title: 'Elvaris | Elite Proprietary Trading Firm — Get Funded Up to $300K',
   description:
-    'Join Elvaris prop firm — pass the 1-Step or 2-Step challenge and get funded up to $200,000. Keep 80% of profits, instant payouts, no time limits.',
+    'Join Elvaris prop firm — pass the 1-Step or 2-Step challenge and get funded up to $300,000. Keep up to 90% of profits, instant payouts, no time limits.',
 }
 
 export default function HomePage() {
@@ -27,6 +28,7 @@ export default function HomePage() {
         <ChallengeComparison />
         <PricingSection />
         <WhyElvaris />
+        <ScalingPlan />
         <TradingRules />
         <LivePayoutFeed />
         <Testimonials />

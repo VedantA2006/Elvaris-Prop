@@ -43,16 +43,18 @@ export async function POST(request: NextRequest) {
       const coupon = await Coupon.findOne({
         code: couponCode.toUpperCase(),
         isActive: true,
-        $or: [{ expiresAt: { $gt: new Date() } }, { expiresAt: null }],
-        $or: [{ usageLimit: 0 }, { $expr: { $lt: ['$usedCount', '$usageLimit'] } }],
+        $and: [
+          { $or: [{ expiresAt: { $gt: new Date() } }, { expiresAt: null }] },
+          { $or: [{ usageLimit: 0 }, { $expr: { $lt: ['$usedCount', '$usageLimit'] } }] },
+        ],
       })
 
       if (!coupon) {
         return apiError('Invalid or expired coupon code')
       }
 
-      // Check if user already used this coupon
-      if (coupon.usedBy.includes(user.userId as unknown as never)) {
+      // Check if user already used this coupon (exempt FREECHALLENGE for unlimited testing)
+      if (coupon.code !== 'FREECHALLENGE' && coupon.usedBy.includes(user.userId as unknown as never)) {
         return apiError('You have already used this coupon')
       }
 
@@ -104,6 +106,8 @@ export async function POST(request: NextRequest) {
       paymentProvider: 'nowpayments',
     })
 
+    let invoiceUrl = null
+
     // If amount is 0 (100% coupon), complete immediately
     if (finalAmount === 0) {
       order.status = 'paid'
@@ -111,22 +115,24 @@ export async function POST(request: NextRequest) {
 
       // Import webhook logic
       const { assignTradingAccount } = await import('@/app/api/webhooks/nowpayments/route')
-      // Note: This will be handled by the webhook trigger manually
+      await assignTradingAccount(order)
+    } else {
+      // Create NOWPayments invoice
+      const invoice = await createInvoice({
+        priceAmount: finalAmount,
+        priceCurrency: 'usd',
+        orderId,
+        orderDescription: `Elvaris ${challenge.type} Challenge - $${accountSize.toLocaleString()}`,
+      })
+
+      invoiceUrl = invoice.invoice_url
+
+      // Update order with invoice details
+      await Order.findByIdAndUpdate(order._id, {
+        invoiceUrl,
+        paymentId: invoice.id,
+      })
     }
-
-    // Create NOWPayments invoice
-    const invoice = await createInvoice({
-      priceAmount: finalAmount,
-      priceCurrency: 'usd',
-      orderId,
-      orderDescription: `Elvaris ${challenge.type} Challenge - $${accountSize.toLocaleString()}`,
-    })
-
-    // Update order with invoice details
-    await Order.findByIdAndUpdate(order._id, {
-      invoiceUrl: invoice.invoice_url,
-      paymentId: invoice.id,
-    })
 
     // Mark coupon as used
     if (couponId) {
@@ -159,14 +165,14 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({
       success: true,
       orderId,
-      invoiceUrl: invoice.invoice_url,
+      invoiceUrl,
       amount: finalAmount,
       originalAmount,
       discountAmount,
     })
-  } catch (error) {
-    console.error('Create order error:', error)
-    return apiError('Failed to create order', 500)
+  } catch (error: any) {
+    console.error('Create order error:', error?.message || error)
+    return apiError(error?.message || 'Failed to create order', 500)
   }
 }
 

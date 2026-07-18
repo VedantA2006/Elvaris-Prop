@@ -50,11 +50,25 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     account.balance = analytics.balance
     account.equity = analytics.equity
     account.metrics = {
+      balance: analytics.balance,
+      equity: analytics.equity,
+      availableBalance: analytics.balance,
+      floatingPnl: 0,
+      realizedPnl: analytics.profitLoss,
+      currentDrawdown: analytics.maxDrawdown,
+      maxDrawdownLimit: account.accountSize * 0.08,
+      dailyDrawdownLimit: account.accountSize * 0.04,
+      profitTarget: 0,
+      currentProfit: analytics.profitLoss,
+      winRate: analytics.winRate,
+      winTrades: 0,
+      lossTrades: 0,
+      totalTrades: 0,
+      profitFactor: '0.00',
+      tradingDays: analytics.tradingDays,
       profit: analytics.profitLoss,
       dailyDrawdown: analytics.dailyDrawdown,
       maxDrawdown: analytics.maxDrawdown,
-      winRate: analytics.winRate,
-      tradingDays: analytics.tradingDays,
       lastSync: new Date()
     }
     await account.save()

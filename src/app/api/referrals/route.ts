@@ -50,15 +50,18 @@ export async function GET(request: NextRequest) {
       referralLink: `${process.env.NEXT_PUBLIC_APP_URL}/register?ref=${(userDoc as { referralCode?: string }).referralCode || ''}`,
       commissionRate: 10, // 10% commission rate
       stats: referralStats,
-      referrals: referrals.map(r => ({
-        id: r._id.toString(),
-        user: r.referredId,
-        status: r.status,
-        commission: r.commissionAmount,
-        commissionStatus: r.commissionStatus,
-        orderAmount: r.orderAmount,
-        createdAt: r.createdAt,
-      })),
+      referrals: referrals.map(r => {
+        const ref = r as any
+        return {
+          id: r._id.toString(),
+          user: ref.referredId || ref.referrerId,
+          status: r.status,
+          commission: r.commissionAmount,
+          commissionStatus: ref.commissionStatus || r.status,
+          orderAmount: ref.orderAmount || 0,
+          createdAt: r.createdAt,
+        }
+      }),
     })
   } catch (error) {
     return apiError('Internal server error', 500)

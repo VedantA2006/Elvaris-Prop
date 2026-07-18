@@ -17,7 +17,7 @@ export async function signAccessToken(payload: Omit<JWTPayload, 'iat' | 'exp'>):
   return new SignJWT(payload)
     .setProtectedHeader({ alg: 'HS256' })
     .setIssuedAt()
-    .setExpirationTime(process.env.JWT_ACCESS_EXPIRES || '15m')
+    .setExpirationTime(process.env.JWT_ACCESS_EXPIRES || '24h')
     .sign(JWT_SECRET)
 }
 
@@ -32,7 +32,7 @@ export async function signRefreshToken(payload: Omit<JWTPayload, 'iat' | 'exp'>)
 export async function verifyAccessToken(token: string): Promise<JWTPayload | null> {
   try {
     const { payload } = await jwtVerify(token, JWT_SECRET)
-    return payload as JWTPayload
+    return payload as unknown as JWTPayload
   } catch {
     return null
   }
@@ -41,7 +41,7 @@ export async function verifyAccessToken(token: string): Promise<JWTPayload | nul
 export async function verifyRefreshToken(token: string): Promise<JWTPayload | null> {
   try {
     const { payload } = await jwtVerify(token, JWT_REFRESH_SECRET)
-    return payload as JWTPayload
+    return payload as unknown as JWTPayload
   } catch {
     return null
   }

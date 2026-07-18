@@ -3,14 +3,55 @@
 import { useQuery } from '@tanstack/react-query'
 import axios from 'axios'
 import { motion } from 'framer-motion'
-import { Briefcase, Search, Filter, Download, MoreVertical, CheckCircle2, Clock, Plus, BarChart3, TrendingUp } from 'lucide-react'
+import { Briefcase, Search, Filter, Download, MoreVertical, CheckCircle2, Clock, Plus, X, Loader2 } from 'lucide-react'
 import { formatCurrency, formatDate } from '@/lib/utils'
+import { useState } from 'react'
 
 export default function AdminAccountsPage() {
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, refetch } = useQuery({
     queryKey: ['admin-accounts'],
     queryFn: () => axios.get('/api/admin/accounts').then(r => r.data),
   })
+
+  const [showAddModal, setShowAddModal] = useState(false)
+  const [isSubmitting, setIsSubmitting] = useState(false)
+  const [form, setForm] = useState({
+    accountNumber: '',
+    password: '',
+    investorPassword: '',
+    challengeType: '1-step',
+    accountSize: 5000,
+    platform: 'cTrader',
+    server: 'Elvaris-Live',
+  })
+
+  const handleGenerateCredentials = () => {
+    const p = Math.random().toString(36).slice(-8) + '!' + Math.floor(Math.random() * 10)
+    setForm({
+      ...form,
+      accountNumber: Math.floor(10000000 + Math.random() * 90000000).toString(),
+      password: p,
+      investorPassword: p + 'i',
+    })
+  }
+
+  const handleAddAccount = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setIsSubmitting(true)
+    try {
+      await axios.post('/api/admin/accounts', {
+        ...form,
+        status: 'available',
+        balance: form.accountSize,
+      })
+      setShowAddModal(false)
+      refetch()
+    } catch (error) {
+      alert('Failed to add account to pool')
+    } finally {
+      setIsSubmitting(false)
+    }
+  }
 
   return (
     <div>
@@ -23,8 +64,14 @@ export default function AdminAccountsPage() {
           <button style={{ padding: '10px 16px', borderRadius: '8px', background: '#111', border: '1px solid rgba(255,255,255,0.06)', color: '#fff', fontSize: '0.875rem', display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer' }}>
             <Download size={16} /> Export CSV
           </button>
-          <button style={{ padding: '10px 20px', borderRadius: '8px', background: '#D4AF37', border: 'none', color: '#050505', fontSize: '0.875rem', fontWeight: 600, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <Plus size={16} /> Bulk Import
+          <button 
+            onClick={() => {
+              handleGenerateCredentials()
+              setShowAddModal(true)
+            }}
+            style={{ padding: '10px 20px', borderRadius: '8px', background: '#D4AF37', border: 'none', color: '#050505', fontSize: '0.875rem', fontWeight: 600, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '8px' }}
+          >
+            <Plus size={16} /> Add to Pool
           </button>
         </div>
       </div>
@@ -156,6 +203,74 @@ export default function AdminAccountsPage() {
           </table>
         </div>
       </div>
+
+      {/* Add Account Modal */}
+      {showAddModal && (
+        <div style={{ position: 'fixed', inset: 0, zIndex: 50, background: 'rgba(0,0,0,0.8)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} style={{ background: '#111', border: '1px solid #1a1a1a', borderRadius: '16px', width: '100%', maxWidth: '500px', padding: '24px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px' }}>
+              <h2 style={{ fontSize: '1.2rem', fontWeight: 600, color: '#fff' }}>Add Account to Pool</h2>
+              <button onClick={() => setShowAddModal(false)} style={{ background: 'none', border: 'none', color: '#A1A1AA', cursor: 'pointer' }}><X size={20} /></button>
+            </div>
+            
+            <form onSubmit={handleAddAccount} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.8rem', color: '#A1A1AA', marginBottom: '6px' }}>Challenge Type</label>
+                  <select className="input-field" value={form.challengeType} onChange={e => setForm({...form, challengeType: e.target.value})} style={{ width: '100%', background: '#050505', border: '1px solid #222', borderRadius: '8px', padding: '10px', color: '#fff', fontSize: '0.9rem' }}>
+                    <option value="1-step">1-Step</option>
+                    <option value="2-step">2-Step</option>
+                    <option value="instant">Instant</option>
+                  </select>
+                </div>
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.8rem', color: '#A1A1AA', marginBottom: '6px' }}>Account Size</label>
+                  <select className="input-field" value={form.accountSize} onChange={e => setForm({...form, accountSize: Number(e.target.value)})} style={{ width: '100%', background: '#050505', border: '1px solid #222', borderRadius: '8px', padding: '10px', color: '#fff', fontSize: '0.9rem' }}>
+                    <option value="5000">$5,000</option>
+                    <option value="10000">$10,000</option>
+                    <option value="25000">$25,000</option>
+                    <option value="50000">$50,000</option>
+                    <option value="100000">$100,000</option>
+                    <option value="200000">$200,000</option>
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label style={{ display: 'block', fontSize: '0.8rem', color: '#A1A1AA', marginBottom: '6px' }}>Trading Platform</label>
+                <select className="input-field" value={form.platform} onChange={e => setForm({...form, platform: e.target.value})} style={{ width: '100%', background: '#050505', border: '1px solid #222', borderRadius: '8px', padding: '10px', color: '#fff', fontSize: '0.9rem' }}>
+                  <option value="cTrader">cTrader</option>
+                  <option value="MT4">MT4</option>
+                  <option value="MT5">MT5</option>
+                </select>
+              </div>
+
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', gap: '12px' }}>
+                <div style={{ flex: 1 }}>
+                  <label style={{ display: 'block', fontSize: '0.8rem', color: '#A1A1AA', marginBottom: '6px' }}>Login Number</label>
+                  <input className="input-field" value={form.accountNumber} onChange={e => setForm({...form, accountNumber: e.target.value})} style={{ width: '100%', background: '#050505', border: '1px solid #222', borderRadius: '8px', padding: '10px', color: '#fff', fontSize: '0.9rem' }} />
+                </div>
+                <div style={{ flex: 1 }}>
+                  <label style={{ display: 'block', fontSize: '0.8rem', color: '#A1A1AA', marginBottom: '6px' }}>Master Password</label>
+                  <input className="input-field" value={form.password} onChange={e => setForm({...form, password: e.target.value})} style={{ width: '100%', background: '#050505', border: '1px solid #222', borderRadius: '8px', padding: '10px', color: '#fff', fontSize: '0.9rem' }} />
+                </div>
+                <div style={{ flex: 1 }}>
+                  <label style={{ display: 'block', fontSize: '0.8rem', color: '#A1A1AA', marginBottom: '6px' }}>Investor Password</label>
+                  <input className="input-field" value={form.investorPassword} onChange={e => setForm({...form, investorPassword: e.target.value})} style={{ width: '100%', background: '#050505', border: '1px solid #222', borderRadius: '8px', padding: '10px', color: '#fff', fontSize: '0.9rem' }} />
+                </div>
+              </div>
+              
+              <button type="button" onClick={handleGenerateCredentials} style={{ background: 'none', border: 'none', color: '#D4AF37', fontSize: '0.8rem', textAlign: 'right', cursor: 'pointer', textDecoration: 'underline' }}>
+                Regenerate Random Credentials
+              </button>
+
+              <button type="submit" disabled={isSubmitting} style={{ width: '100%', padding: '14px', borderRadius: '8px', background: '#D4AF37', border: 'none', color: '#050505', fontSize: '1rem', fontWeight: 600, cursor: isSubmitting ? 'not-allowed' : 'pointer', display: 'flex', justifyContent: 'center', marginTop: '8px' }}>
+                {isSubmitting ? <Loader2 className="animate-spin" /> : 'Add to Inventory'}
+              </button>
+            </form>
+          </motion.div>
+        </div>
+      )}
     </div>
   )
 }

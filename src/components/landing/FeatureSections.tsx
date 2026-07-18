@@ -516,3 +516,192 @@ export function LivePayoutFeed() {
     </section>
   )
 }
+
+// ============================================================
+// SCALING PLAN SECTION
+// ============================================================
+const scalingTiers = [
+  {
+    tier: 'Tier 1',
+    subtitle: 'Initial Allocation',
+    capital: '$100,000',
+    profitTarget: '10%',
+    profitSplit: '80/20',
+    highlight: false,
+  },
+  {
+    tier: 'Tier 2',
+    subtitle: 'First Scale',
+    capital: '$200,000',
+    profitTarget: '10%',
+    profitSplit: '85/15',
+    highlight: false,
+  },
+  {
+    tier: 'Tier 3',
+    subtitle: 'Pro Scale',
+    capital: '$500,000',
+    profitTarget: '10%',
+    profitSplit: '90/10',
+    highlight: false,
+  },
+  {
+    tier: 'Tier 4',
+    subtitle: 'Elite Tier',
+    capital: '$1,000,000+',
+    profitTarget: 'Custom',
+    profitSplit: '95/5',
+    highlight: true,
+  },
+]
+
+export function ScalingPlan() {
+  const ref = useRef<HTMLDivElement>(null)
+  const inView = useInView(ref, { once: true, margin: '-100px' })
+
+  return (
+    <section
+      ref={ref}
+      style={{
+        padding: '100px 0',
+        background: '#050505',
+        backgroundImage: 'linear-gradient(rgba(255,255,255,0.02) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.02) 1px, transparent 1px)',
+        backgroundSize: '20px 20px',
+      }}
+    >
+      <div style={{ maxWidth: '1280px', margin: '0 auto', padding: '0 24px' }}>
+        {/* Header */}
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={inView ? { opacity: 1, y: 0 } : {}}
+          transition={{ duration: 0.5 }}
+          style={{ textAlign: 'center', marginBottom: '64px' }}
+        >
+          <div style={{
+            display: 'inline-flex', alignItems: 'center', gap: '8px',
+            padding: '8px 16px', borderRadius: '9999px',
+            background: 'rgba(42,42,42,0.8)', border: '1px solid rgba(83,68,52,0.3)',
+            marginBottom: '24px',
+          }}>
+            <span style={{ fontSize: '16px' }}>🏆</span>
+            <span style={{ color: '#ffc174', fontSize: '11px', fontWeight: 600, letterSpacing: '0.1em', textTransform: 'uppercase' }}>
+              Institutional Capital Expansion up to $4,000,000
+            </span>
+          </div>
+          <h2 style={{ fontSize: '48px', fontWeight: 900, letterSpacing: '-0.04em', color: '#e5e2e1', marginBottom: '16px' }}>
+            Scale Beyond Limits
+          </h2>
+          <p style={{ color: '#d8c3ad', fontSize: '14px', lineHeight: 1.6, maxWidth: '600px', margin: '0 auto' }}>
+            Our elite scaling plan is designed for consistent performers. Hit your targets and unlock massive institutional capital with progressively better profit splits.
+          </p>
+        </motion.div>
+
+        {/* Tiers */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+          {scalingTiers.map((tier, i) => (
+            <motion.div
+              key={tier.tier}
+              initial={{ opacity: 0, y: 20 }}
+              animate={inView ? { opacity: 1, y: 0 } : {}}
+              transition={{ duration: 0.5, delay: i * 0.1 }}
+              style={{
+                background: 'rgba(10,10,10,0.7)',
+                backdropFilter: 'blur(20px)',
+                border: '1px solid rgba(255,255,255,0.05)',
+                borderRadius: '8px',
+                padding: '24px',
+                display: 'flex',
+                flexDirection: 'column' as const,
+                gap: '24px',
+                position: 'relative',
+                overflow: 'hidden',
+                transition: 'border-color 0.3s',
+              }}
+              onMouseEnter={e => (e.currentTarget as HTMLElement).style.borderColor = 'rgba(255,193,116,0.5)'}
+              onMouseLeave={e => (e.currentTarget as HTMLElement).style.borderColor = 'rgba(255,255,255,0.05)'}
+            >
+              {/* Left color bar */}
+              <div style={{
+                position: 'absolute', left: 0, top: 0, bottom: 0, width: '4px',
+                background: tier.highlight ? '#ffc174' : 'rgba(42,42,42,0.8)',
+                transition: 'background 0.3s',
+              }} />
+
+              <div style={{ display: 'flex', flexWrap: 'wrap' as const, alignItems: 'center', gap: '24px', paddingLeft: '16px' }}>
+                {/* Tier name */}
+                <div style={{ minWidth: '160px' }}>
+                  <h3 style={{ fontSize: '20px', fontWeight: 700, color: '#e5e2e1', marginBottom: '4px' }}>{tier.tier}</h3>
+                  <p style={{ fontSize: '11px', color: tier.highlight ? '#ffc174' : '#d8c3ad', textTransform: 'uppercase', letterSpacing: '0.05em' }}>{tier.subtitle}</p>
+                </div>
+
+                {/* Stats */}
+                <div style={{ display: 'flex', gap: '48px', flex: 1, flexWrap: 'wrap' as const }}>
+                  {[
+                    { label: 'Capital', value: tier.capital, highlight: true },
+                    { label: 'Profit Target', value: tier.profitTarget, highlight: false },
+                    { label: 'Profit Split', value: tier.profitSplit, highlight: false },
+                  ].map(stat => (
+                    <div key={stat.label}>
+                      <p style={{ fontSize: '11px', color: '#d8c3ad', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '4px' }}>{stat.label}</p>
+                      <p style={{
+                        fontSize: '18px', fontWeight: 600, letterSpacing: '-0.01em',
+                        color: stat.highlight ? '#ffc174' : '#e5e2e1',
+                        fontFamily: 'JetBrains Mono, monospace',
+                      }}>
+                        {stat.value}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </motion.div>
+          ))}
+        </div>
+
+        {/* CTA Banner */}
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={inView ? { opacity: 1, y: 0 } : {}}
+          transition={{ duration: 0.5, delay: 0.5 }}
+          style={{
+            marginTop: '64px',
+            background: 'rgba(10,10,10,0.7)',
+            backdropFilter: 'blur(20px)',
+            border: '1px solid rgba(255,193,116,0.2)',
+            borderRadius: '16px',
+            padding: '64px 48px',
+            textAlign: 'center',
+            position: 'relative',
+            overflow: 'hidden',
+          }}
+        >
+          <div style={{
+            position: 'absolute', inset: 0,
+            background: 'radial-gradient(ellipse at center, rgba(255,193,116,0.06) 0%, transparent 70%)',
+          }} />
+          <h2 style={{ fontSize: '32px', fontWeight: 800, color: '#e5e2e1', marginBottom: '16px', position: 'relative', zIndex: 1 }}>
+            Ready to Scale Your Capital?
+          </h2>
+          <p style={{ color: '#d8c3ad', fontSize: '14px', lineHeight: 1.6, maxWidth: '480px', margin: '0 auto 32px', position: 'relative', zIndex: 1 }}>
+            Join ELVARIS today, prove your edge, and start climbing the tiers towards true institutional funding.
+          </p>
+          <a
+            href="/challenges"
+            style={{
+              display: 'inline-block',
+              background: 'linear-gradient(135deg, #ffc174, #ffb95f)',
+              color: '#131313', padding: '14px 40px', borderRadius: '4px',
+              fontWeight: 700, fontSize: '14px', textDecoration: 'none',
+              boxShadow: '0 0 15px rgba(255,193,116,0.15)',
+              transition: 'all 0.3s', position: 'relative', zIndex: 1,
+            }}
+            onMouseEnter={e => (e.currentTarget as HTMLElement).style.boxShadow = '0 0 25px rgba(255,193,116,0.3)'}
+            onMouseLeave={e => (e.currentTarget as HTMLElement).style.boxShadow = '0 0 15px rgba(255,193,116,0.15)'}
+          >
+            Start Challenge Now
+          </a>
+        </motion.div>
+      </div>
+    </section>
+  )
+}

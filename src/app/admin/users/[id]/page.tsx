@@ -9,15 +9,42 @@ import {
   DollarSign, MapPin, Phone, MoreHorizontal, Edit3, Lock, Ban, CheckCircle
 } from 'lucide-react'
 import { formatDate, formatCurrency } from '@/lib/utils'
+import { Plus } from 'lucide-react'
+import { useState } from 'react'
 
 export default function AdminUserDetailsPage() {
   const { id } = useParams()
   const router = useRouter()
+  const [showAddAccount, setShowAddAccount] = useState(false)
+  const [addingAccount, setAddingAccount] = useState(false)
+  const [addForm, setAddForm] = useState({ challengeType: '1-step-evaluation', accountSize: 5000, platform: 'cTrader' })
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, refetch } = useQuery({
     queryKey: ['admin-user', id],
     queryFn: () => axios.get(`/api/admin/users/${id}`).then(r => r.data),
   })
+
+  const handleAddAccount = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setAddingAccount(true)
+    try {
+      await axios.post('/api/admin/accounts', {
+        assignedTo: id,
+        accountNumber: 'ELV-' + Math.floor(100000 + Math.random() * 900000).toString(),
+        challengeType: addForm.challengeType,
+        accountSize: addForm.accountSize,
+        platform: addForm.platform,
+        status: 'pending',
+      })
+      setShowAddAccount(false)
+      refetch()
+    } catch (error) {
+      console.error('Failed to add account', error)
+      alert('Failed to add account')
+    } finally {
+      setAddingAccount(false)
+    }
+  }
 
   if (isLoading) {
     return (
@@ -137,9 +164,54 @@ export default function AdminUserDetailsPage() {
           
           {/* Trading Accounts */}
           <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }} style={{ background: '#111', borderRadius: '16px', padding: '24px', border: '1px solid rgba(255,255,255,0.06)' }}>
-            <h2 style={{ fontSize: '1.1rem', fontWeight: 600, color: '#fff', marginBottom: '20px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <Wallet size={18} color="#D4AF37" /> Trading Accounts
-            </h2>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
+              <h2 style={{ fontSize: '1.1rem', fontWeight: 600, color: '#fff', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <Wallet size={18} color="#D4AF37" /> Trading Accounts
+              </h2>
+              <button 
+                onClick={() => setShowAddAccount(!showAddAccount)}
+                style={{ background: 'rgba(212,175,55,0.1)', color: '#D4AF37', border: '1px solid rgba(212,175,55,0.2)', padding: '6px 12px', borderRadius: '8px', fontSize: '0.8rem', fontWeight: 600, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px' }}
+              >
+                {showAddAccount ? 'Cancel' : <><Plus size={14} /> Add Account</>}
+              </button>
+            </div>
+            
+            {showAddAccount && (
+              <form onSubmit={handleAddAccount} style={{ background: 'rgba(255,255,255,0.03)', padding: '16px', borderRadius: '12px', marginBottom: '20px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+                  <div>
+                    <label style={{ display: 'block', fontSize: '0.75rem', color: '#A1A1AA', marginBottom: '4px' }}>Challenge Type</label>
+                    <select 
+                      value={addForm.challengeType} 
+                      onChange={e => setAddForm({...addForm, challengeType: e.target.value})}
+                      style={{ width: '100%', padding: '8px', background: '#222', border: '1px solid #333', borderRadius: '6px', color: '#fff', fontSize: '0.875rem' }}
+                    >
+                      <option value="1-step-evaluation">1-Step Evaluation</option>
+                      <option value="2-step-evaluation">2-Step Evaluation</option>
+                      <option value="instant-funding">Instant Funding</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label style={{ display: 'block', fontSize: '0.75rem', color: '#A1A1AA', marginBottom: '4px' }}>Account Size</label>
+                    <select 
+                      value={addForm.accountSize} 
+                      onChange={e => setAddForm({...addForm, accountSize: Number(e.target.value)})}
+                      style={{ width: '100%', padding: '8px', background: '#222', border: '1px solid #333', borderRadius: '6px', color: '#fff', fontSize: '0.875rem' }}
+                    >
+                      <option value="5000">$5,000</option>
+                      <option value="10000">$10,000</option>
+                      <option value="25000">$25,000</option>
+                      <option value="50000">$50,000</option>
+                      <option value="100000">$100,000</option>
+                      <option value="200000">$200,000</option>
+                    </select>
+                  </div>
+                </div>
+                <button type="submit" disabled={addingAccount} style={{ background: '#D4AF37', color: '#0A0A0A', border: 'none', padding: '10px', borderRadius: '6px', fontWeight: 600, fontSize: '0.875rem', cursor: addingAccount ? 'not-allowed' : 'pointer', opacity: addingAccount ? 0.7 : 1 }}>
+                  {addingAccount ? 'Creating...' : 'Create Account'}
+                </button>
+              </form>
+            )}
             
             {accounts.length > 0 ? (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>

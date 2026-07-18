@@ -3,163 +3,102 @@
 import { useRef, useEffect } from 'react'
 import { motion, useInView } from 'framer-motion'
 import Link from 'next/link'
-import { ArrowRight, TrendingUp, Shield, Zap, Globe, Award, ChevronDown } from 'lucide-react'
+import { ArrowRight } from 'lucide-react'
 import { formatNumber } from '@/lib/utils'
 
 // ============================================================
-// FLOATING PARTICLES
+// WEBGL GOLD SHIMMER BACKGROUND
 // ============================================================
-function Particles() {
+function GoldShaderBackground() {
   const canvasRef = useRef<HTMLCanvasElement>(null)
 
   useEffect(() => {
     const canvas = canvasRef.current
     if (!canvas) return
-    const ctx = canvas.getContext('2d')
-    if (!ctx) return
 
-    let animationId: number
-    const particles: Array<{
-      x: number; y: number; vx: number; vy: number
-      size: number; opacity: number; color: string
-    }> = []
-
-    const resize = () => {
-      canvas.width = window.innerWidth
-      canvas.height = window.innerHeight
-    }
-    resize()
-    window.addEventListener('resize', resize)
-
-    const colors = ['#D4AF37', '#E6C66A', '#B8941E', 'rgba(212,175,55,0.4)']
-
-    for (let i = 0; i < 80; i++) {
-      particles.push({
-        x: Math.random() * canvas.width,
-        y: Math.random() * canvas.height,
-        vx: (Math.random() - 0.5) * 0.4,
-        vy: (Math.random() - 0.5) * 0.4,
-        size: Math.random() * 2 + 0.5,
-        opacity: Math.random() * 0.6 + 0.1,
-        color: colors[Math.floor(Math.random() * colors.length)],
-      })
+    function syncSize() {
+      if (!canvas) return
+      const w = canvas.clientWidth || 1280
+      const h = canvas.clientHeight || 720
+      if (canvas.width !== w || canvas.height !== h) {
+        canvas.width = w
+        canvas.height = h
+      }
     }
 
-    function animate() {
-      animationId = requestAnimationFrame(animate)
-      ctx!.clearRect(0, 0, canvas!.width, canvas!.height)
+    if (typeof ResizeObserver !== 'undefined') {
+      const ro = new ResizeObserver(syncSize)
+      ro.observe(canvas)
+    }
+    syncSize()
 
-      particles.forEach(p => {
-        p.x += p.vx
-        p.y += p.vy
-        if (p.x < 0 || p.x > canvas!.width) p.vx *= -1
-        if (p.y < 0 || p.y > canvas!.height) p.vy *= -1
+    const gl = canvas.getContext('webgl') || (canvas as any).getContext('experimental-webgl') as WebGLRenderingContext | null
+    if (!gl) return
 
-        ctx!.beginPath()
-        ctx!.arc(p.x, p.y, p.size, 0, Math.PI * 2)
-        ctx!.fillStyle = p.color
-        ctx!.globalAlpha = p.opacity
-        ctx!.fill()
-      })
-      ctx!.globalAlpha = 1
+    const vs = `attribute vec2 a_position;
+varying vec2 v_texCoord;
+void main() {
+  v_texCoord = a_position * 0.5 + 0.5;
+  gl_Position = vec4(a_position, 0.0, 1.0);
+}`
+    const fs = `precision highp float;
+uniform float u_time;
+uniform vec2 u_resolution;
+void main() {
+    vec2 uv = gl_FragCoord.xy / u_resolution.xy;
+    vec3 color2 = vec3(0.96, 0.62, 0.04);
+    vec3 color3 = vec3(0.85, 0.47, 0.02);
+    float noise = sin(uv.x * 2.0 + u_time * 0.5) * 0.5 + 0.5;
+    vec3 baseGold = mix(color2, color3, uv.y + noise * 0.2);
+    float shimmer = pow(sin(uv.x * 4.0 - u_time * 2.0 + uv.y * 2.0), 10.0) * 0.15;
+    vec3 finalColor = baseGold + shimmer;
+    float dist = distance(uv, vec2(0.5));
+    finalColor *= smoothstep(1.2, 0.2, dist);
+    gl_FragColor = vec4(finalColor, 1.0);
+}`
+
+    function cs(type: number, src: string) {
+      const s = gl!.createShader(type)!
+      gl!.shaderSource(s, src)
+      gl!.compileShader(s)
+      return s
     }
 
-    animate()
-    return () => {
-      cancelAnimationFrame(animationId)
-      window.removeEventListener('resize', resize)
+    const prog = gl.createProgram()!
+    gl.attachShader(prog, cs(gl.VERTEX_SHADER, vs))
+    gl.attachShader(prog, cs(gl.FRAGMENT_SHADER, fs))
+    gl.linkProgram(prog)
+    gl.useProgram(prog)
+
+    const buf = gl.createBuffer()
+    gl.bindBuffer(gl.ARRAY_BUFFER, buf)
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW)
+    const pos = gl.getAttribLocation(prog, 'a_position')
+    gl.enableVertexAttribArray(pos)
+    gl.vertexAttribPointer(pos, 2, gl.FLOAT, false, 0, 0)
+
+    const uTime = gl.getUniformLocation(prog, 'u_time')
+    const uRes = gl.getUniformLocation(prog, 'u_resolution')
+
+    let rafId: number
+    function render(t: number) {
+      syncSize()
+      gl!.viewport(0, 0, canvas!.width, canvas!.height)
+      if (uTime) gl!.uniform1f(uTime, t * 0.001)
+      if (uRes) gl!.uniform2f(uRes, canvas!.width, canvas!.height)
+      gl!.drawArrays(gl!.TRIANGLE_STRIP, 0, 4)
+      rafId = requestAnimationFrame(render)
     }
+    rafId = requestAnimationFrame(render)
+
+    return () => cancelAnimationFrame(rafId)
   }, [])
 
   return (
     <canvas
       ref={canvasRef}
-      className="absolute inset-0 pointer-events-none"
-      style={{ zIndex: 0 }}
+      style={{ display: 'block', width: '100%', height: '100%', position: 'absolute', inset: 0, opacity: 0.4, pointerEvents: 'none', zIndex: 0 }}
     />
-  )
-}
-
-// ============================================================
-// ANIMATED TRADING CHART
-// ============================================================
-function TradingChart() {
-  const data = [20, 35, 28, 45, 38, 55, 48, 65, 58, 72, 68, 80, 75, 90, 85, 95]
-
-  const maxVal = Math.max(...data)
-  const minVal = Math.min(...data)
-  const range = maxVal - minVal
-
-  const points = data.map((val, i) => ({
-    x: (i / (data.length - 1)) * 100,
-    y: 100 - ((val - minVal) / range) * 80 - 10,
-  }))
-
-  const pathD = points.reduce((acc, point, i) => {
-    if (i === 0) return `M ${point.x} ${point.y}`
-    const prev = points[i - 1]
-    const cx1 = prev.x + (point.x - prev.x) / 3
-    const cx2 = prev.x + (2 * (point.x - prev.x)) / 3
-    return `${acc} C ${cx1} ${prev.y} ${cx2} ${point.y} ${point.x} ${point.y}`
-  }, '')
-
-  const areaD = `${pathD} L 100 100 L 0 100 Z`
-
-  return (
-    <div className="relative w-full h-64 overflow-hidden rounded-xl"
-      style={{ background: 'linear-gradient(180deg, #111111 0%, #0A0A0A 100%)', border: '1px solid #222' }}>
-      <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="absolute inset-0 w-full h-full">
-        <defs>
-          <linearGradient id="chartGradient" x1="0%" y1="0%" x2="0%" y2="100%">
-            <stop offset="0%" stopColor="#D4AF37" stopOpacity="0.3" />
-            <stop offset="100%" stopColor="#D4AF37" stopOpacity="0" />
-          </linearGradient>
-        </defs>
-        {/* Grid lines */}
-        {[25, 50, 75].map(y => (
-          <line key={y} x1="0" y1={y} x2="100" y2={y}
-            stroke="#1a1a1a" strokeWidth="0.5" vectorEffect="non-scaling-stroke" />
-        ))}
-        {/* Area fill */}
-        <motion.path
-          d={areaD}
-          fill="url(#chartGradient)"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ duration: 1.5 }}
-        />
-        {/* Line */}
-        <motion.path
-          d={pathD}
-          fill="none"
-          stroke="#D4AF37"
-          strokeWidth="0.8"
-          vectorEffect="non-scaling-stroke"
-          strokeLinecap="round"
-          initial={{ pathLength: 0 }}
-          animate={{ pathLength: 1 }}
-          transition={{ duration: 2, ease: 'easeInOut' }}
-        />
-        {/* Current price dot */}
-        <motion.circle
-          cx={points[points.length - 1].x}
-          cy={points[points.length - 1].y}
-          r="1.5"
-          fill="#D4AF37"
-          initial={{ scale: 0 }}
-          animate={{ scale: [1, 1.4, 1] }}
-          transition={{ duration: 1.5, repeat: Infinity }}
-        />
-      </svg>
-      {/* Chart labels */}
-      <div className="absolute top-3 left-4 flex items-center gap-2">
-        <span style={{ fontSize: '10px', color: '#9CA3AF' }}>XAUUSD</span>
-        <span style={{ fontSize: '11px', fontWeight: 700, color: '#00C853' }}>+2.34%</span>
-      </div>
-      <div className="absolute top-3 right-4">
-        <span style={{ fontSize: '12px', fontWeight: 700, color: '#D4AF37' }}>$2,342.50</span>
-      </div>
-    </div>
   )
 }
 
@@ -174,22 +113,14 @@ function AnimatedCounter({ value, prefix = '', suffix = '', duration = 2000 }: {
 
   useEffect(() => {
     if (!inView || !ref.current) return
-    const start = 0
     const end = value
     const increment = end / (duration / 16)
-    let current = start
-
+    let current = 0
     const timer = setInterval(() => {
       current += increment
-      if (current >= end) {
-        current = end
-        clearInterval(timer)
-      }
-      if (ref.current) {
-        ref.current.textContent = prefix + formatNumber(Math.floor(current)) + suffix
-      }
+      if (current >= end) { current = end; clearInterval(timer) }
+      if (ref.current) ref.current.textContent = prefix + formatNumber(Math.floor(current)) + suffix
     }, 16)
-
     return () => clearInterval(timer)
   }, [inView, value, prefix, suffix, duration])
 
@@ -201,198 +132,213 @@ function AnimatedCounter({ value, prefix = '', suffix = '', duration = 2000 }: {
 // ============================================================
 export function HeroSection() {
   return (
-    <section className="relative min-h-screen flex items-center justify-center overflow-hidden"
-      style={{ background: 'radial-gradient(ellipse at 50% 0%, rgba(212,175,55,0.08) 0%, #0A0A0A 60%)' }}>
-
-      <Particles />
-
-      {/* Background grid */}
-      <div className="absolute inset-0 pointer-events-none" style={{
+    <section
+      style={{
+        position: 'relative', minHeight: '100vh', overflowX: 'hidden',
+        display: 'flex', alignItems: 'center',
+        background: '#050505',
         backgroundImage: 'linear-gradient(rgba(255,255,255,0.02) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.02) 1px, transparent 1px)',
-        backgroundSize: '60px 60px',
-        zIndex: 0,
-      }} />
+        backgroundSize: '20px 20px',
+      }}
+    >
+      {/* WebGL Gold Shimmer */}
+      <div style={{ position: 'absolute', inset: 0, zIndex: 0 }}>
+        <GoldShaderBackground />
+      </div>
 
-      {/* Radial glow */}
-      <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 pointer-events-none"
-        style={{
-          width: '600px', height: '600px',
-          background: 'radial-gradient(circle, rgba(212,175,55,0.06) 0%, transparent 70%)',
-          zIndex: 0,
-        }} />
-
-      <div className="container relative" style={{ zIndex: 1 }}>
-        <div className="grid lg:grid-cols-2 gap-16 items-center">
+      <div style={{ position: 'relative', zIndex: 1, width: '100%', maxWidth: '1536px', margin: '0 auto', padding: '0 24px', paddingTop: '120px', paddingBottom: '80px' }}>
+        <div className="grid md:grid-cols-2 gap-12 items-center" style={{ minHeight: '70vh' }}>
           {/* Left: Content */}
-          <div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '32px' }}>
+            {/* Badge */}
             <motion.div
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.5 }}
+              style={{ width: 'fit-content' }}
             >
-              <div className="badge badge-gold mb-6" style={{ width: 'fit-content' }}>
-                <Zap size={12} />
-                Elite Prop Trading Firm
+              <div style={{
+                display: 'inline-flex', alignItems: 'center', gap: '8px',
+                padding: '6px 12px', borderRadius: '9999px',
+                background: 'rgba(42,42,42,0.8)', border: '1px solid rgba(83,68,52,0.3)',
+                color: '#ffc174', fontSize: '11px', fontWeight: 600, letterSpacing: '0.05em',
+              }}>
+                <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#56e5a9', boxShadow: '0 0 10px #56e5a9', flexShrink: 0 }} />
+                150,000+ Funded Traders Worldwide
               </div>
             </motion.div>
 
+            {/* Headline */}
             <motion.h1
               initial={{ opacity: 0, y: 30 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.6, delay: 0.1 }}
-              style={{ marginBottom: '24px' }}
+              style={{
+                fontSize: 'clamp(40px, 6vw, 56px)', lineHeight: 1.1,
+                fontWeight: 900, letterSpacing: '-0.04em', color: '#e5e2e1', margin: 0,
+              }}
             >
-              Trade with{' '}
-              <span className="text-gold-gradient">$200,000</span>
-              <br />
-              Keep 80% of Profits
+              Trade Like Institutions.<br />
+              <span style={{
+                background: 'linear-gradient(to right, #ffc174, #e5e2e1)',
+                WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent',
+              }}>
+                Funded by Elvaris.
+              </span>
             </motion.h1>
 
+            {/* Subtitle */}
             <motion.p
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.6, delay: 0.2 }}
-              style={{ fontSize: '1.2rem', marginBottom: '40px', maxWidth: '480px' }}
+              style={{ color: '#d8c3ad', fontSize: '18px', lineHeight: 1.6, maxWidth: '500px', margin: 0 }}
             >
-              Join over <strong style={{ color: '#fff' }}>50,000 traders</strong> worldwide who trust Elvaris for funded accounts, real-time analytics, and instant payouts.
+              Access up to $300,000 in simulated capital. Keep up to 90% of your profits with zero liability for losses. Institutional-grade execution conditions for retail traders.
             </motion.p>
 
+            {/* CTA Buttons */}
             <motion.div
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.6, delay: 0.3 }}
-              className="flex flex-wrap gap-4"
-              style={{ marginBottom: '48px' }}
+              style={{ display: 'flex', flexWrap: 'wrap', gap: '16px' }}
             >
-              <Link href="/challenges" className="btn-primary" style={{ fontSize: '1rem', padding: '14px 32px' }}>
-                Start Challenge <ArrowRight size={18} />
+              <Link
+                href="/challenges"
+                style={{
+                  display: 'inline-flex', alignItems: 'center', gap: '8px',
+                  background: 'linear-gradient(135deg, #ffc174, #ffb95f)',
+                  color: '#131313', padding: '16px 32px', borderRadius: '4px',
+                  fontWeight: 600, fontSize: '18px', textDecoration: 'none',
+                  boxShadow: '0 0 15px rgba(255,193,116,0.15)',
+                  transition: 'all 0.3s',
+                }}
+                onMouseEnter={e => {
+                  (e.currentTarget as HTMLElement).style.boxShadow = '0 0 25px rgba(255,193,116,0.3)'
+                  ;(e.currentTarget as HTMLElement).style.transform = 'translateY(-2px)'
+                }}
+                onMouseLeave={e => {
+                  (e.currentTarget as HTMLElement).style.boxShadow = '0 0 15px rgba(255,193,116,0.15)'
+                  ;(e.currentTarget as HTMLElement).style.transform = 'translateY(0)'
+                }}
+              >
+                Start Challenge
+                <ArrowRight size={20} />
               </Link>
-              <Link href="/about" className="btn-secondary" style={{ fontSize: '1rem', padding: '14px 32px' }}>
-                How It Works
+              <Link
+                href="/challenges"
+                style={{
+                  display: 'inline-flex', alignItems: 'center', gap: '8px',
+                  background: 'transparent', color: '#ffc174',
+                  border: '1px solid rgba(255,193,116,0.5)',
+                  padding: '16px 32px', borderRadius: '4px',
+                  fontWeight: 600, fontSize: '18px', textDecoration: 'none',
+                  transition: 'all 0.3s',
+                }}
+                onMouseEnter={e => {
+                  (e.currentTarget as HTMLElement).style.background = 'rgba(255,193,116,0.1)'
+                  ;(e.currentTarget as HTMLElement).style.borderColor = '#ffc174'
+                }}
+                onMouseLeave={e => {
+                  (e.currentTarget as HTMLElement).style.background = 'transparent'
+                  ;(e.currentTarget as HTMLElement).style.borderColor = 'rgba(255,193,116,0.5)'
+                }}
+              >
+                View Programs
               </Link>
-            </motion.div>
-
-            {/* Trust indicators */}
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              transition={{ duration: 0.6, delay: 0.4 }}
-              className="flex flex-wrap gap-6"
-            >
-              {[
-                { icon: Shield, text: 'Regulated & Secure' },
-                { icon: Zap, text: 'Instant Payouts' },
-                { icon: Globe, text: '150+ Countries' },
-              ].map(({ icon: Icon, text }) => (
-                <div key={text} className="flex items-center gap-2">
-                  <div style={{
-                    width: 32, height: 32, borderRadius: '50%',
-                    background: 'rgba(212,175,55,0.1)',
-                    display: 'flex', alignItems: 'center', justifyContent: 'center',
-                  }}>
-                    <Icon size={14} color="#D4AF37" />
-                  </div>
-                  <span style={{ fontSize: '0.9rem', color: '#9CA3AF' }}>{text}</span>
-                </div>
-              ))}
             </motion.div>
           </div>
 
-          {/* Right: Visual */}
+          {/* Right: Dashboard Card */}
           <motion.div
             initial={{ opacity: 0, x: 40 }}
             animate={{ opacity: 1, x: 0 }}
             transition={{ duration: 0.8, delay: 0.2 }}
+            style={{ position: 'relative', height: '500px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
           >
-            <div style={{ position: 'relative' }}>
-              {/* Main chart card */}
-              <div className="card-premium" style={{ padding: '24px' }}>
-                <div style={{ marginBottom: '16px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <div>
-                    <p style={{ fontSize: '0.8rem', color: '#9CA3AF', marginBottom: '4px' }}>Account Balance</p>
-                    <p style={{ fontSize: '2rem', fontWeight: 800, color: '#fff' }}>
-                      $<AnimatedCounter value={127485} />
-                    </p>
-                  </div>
-                  <div className="badge badge-success">
-                    <TrendingUp size={12} />
-                    +12.4%
-                  </div>
-                </div>
-                <TradingChart />
-                <div className="grid grid-cols-3 gap-4" style={{ marginTop: '16px' }}>
-                  {[
-                    { label: 'Profit', value: '+$27,485', color: '#00C853' },
-                    { label: 'Win Rate', value: '67.3%', color: '#D4AF37' },
-                    { label: 'Drawdown', value: '3.2%', color: '#FF5252' },
-                  ].map(({ label, value, color }) => (
-                    <div key={label} style={{ textAlign: 'center' }}>
-                      <p style={{ fontSize: '0.75rem', color: '#9CA3AF', marginBottom: '2px' }}>{label}</p>
-                      <p style={{ fontSize: '1rem', fontWeight: 700, color }}>{value}</p>
-                    </div>
-                  ))}
-                </div>
+            {/* Glow */}
+            <div style={{ position: 'absolute', inset: 0, background: 'rgba(255,193,116,0.05)', borderRadius: '50%', filter: 'blur(100px)' }} />
+
+            {/* Main card */}
+            <div style={{
+              background: 'rgba(10,10,10,0.6)', backdropFilter: 'blur(20px)',
+              border: '1px solid rgba(255,255,255,0.05)', borderRadius: '16px',
+              padding: '32px', width: '100%', maxWidth: '420px', position: 'relative', zIndex: 1,
+            }}>
+              <p style={{ fontSize: '12px', color: '#d8c3ad', marginBottom: '8px' }}>FUNDED ACCOUNT</p>
+              <p style={{ fontSize: '2.5rem', fontWeight: 800, color: '#fff', marginBottom: '4px' }}>
+                $<AnimatedCounter value={127485} />
+              </p>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '24px' }}>
+                <span style={{ background: 'rgba(86,229,169,0.1)', color: '#56e5a9', padding: '4px 10px', borderRadius: '999px', fontSize: '12px', fontWeight: 700 }}>+12.4%</span>
+                <span style={{ fontSize: '12px', color: '#d8c3ad' }}>this month</span>
               </div>
 
-              {/* Floating badge - payout */}
-              <motion.div
-                animate={{ y: [-8, 8, -8] }}
-                transition={{ duration: 4, repeat: Infinity, ease: 'easeInOut' }}
-                style={{
-                  position: 'absolute', top: -20, right: -20,
-                  background: '#111', border: '1px solid #D4AF37',
-                  borderRadius: '12px', padding: '12px 16px',
-                  boxShadow: '0 0 30px rgba(212,175,55,0.2)',
-                  whiteSpace: 'nowrap',
-                }}
-              >
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <div style={{ width: 8, height: 8, borderRadius: '50%', background: '#00C853', animation: 'pulse-gold 1.5s infinite' }} />
-                  <span style={{ fontSize: '0.8rem', color: '#fff', fontWeight: 600 }}>
-                    Payout Approved <span style={{ color: '#D4AF37' }}>$4,200</span>
-                  </span>
-                </div>
-              </motion.div>
+              {/* Fake sparkline */}
+              <svg viewBox="0 0 200 60" style={{ width: '100%', height: '60px', marginBottom: '24px' }}>
+                <defs>
+                  <linearGradient id="hg" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="#ffc174" stopOpacity="0.3" />
+                    <stop offset="100%" stopColor="#ffc174" stopOpacity="0" />
+                  </linearGradient>
+                </defs>
+                <path d="M0 50 C20 40, 40 45, 60 30 C80 15, 100 20, 120 10 C140 0, 160 5, 180 2 L180 60 L0 60 Z" fill="url(#hg)" />
+                <path d="M0 50 C20 40, 40 45, 60 30 C80 15, 100 20, 120 10 C140 0, 160 5, 180 2" fill="none" stroke="#ffc174" strokeWidth="1.5" strokeLinecap="round" />
+                <circle cx="180" cy="2" r="3" fill="#ffc174" />
+              </svg>
 
-              {/* Floating badge - funded */}
-              <motion.div
-                animate={{ y: [8, -8, 8] }}
-                transition={{ duration: 3.5, repeat: Infinity, ease: 'easeInOut', delay: 0.5 }}
-                style={{
-                  position: 'absolute', bottom: -20, left: -20,
-                  background: '#111', border: '1px solid #222',
-                  borderRadius: '12px', padding: '12px 16px',
-                  boxShadow: '0 4px 20px rgba(0,0,0,0.5)',
-                  whiteSpace: 'nowrap',
-                }}
-              >
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <Award size={16} color="#D4AF37" />
-                  <span style={{ fontSize: '0.8rem', color: '#9CA3AF' }}>
-                    New Funded Trader <span style={{ color: '#fff' }}>@AlexT</span>
-                  </span>
-                </div>
-              </motion.div>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '16px' }}>
+                {[
+                  { label: 'Profit', value: '+$27,485', color: '#56e5a9' },
+                  { label: 'Win Rate', value: '67.3%', color: '#ffc174' },
+                  { label: 'Drawdown', value: '3.2%', color: '#ffb4ab' },
+                ].map(({ label, value, color }) => (
+                  <div key={label} style={{ textAlign: 'center' }}>
+                    <p style={{ fontSize: '11px', color: '#d8c3ad', marginBottom: '4px', textTransform: 'uppercase', letterSpacing: '0.05em' }}>{label}</p>
+                    <p style={{ fontSize: '14px', fontWeight: 700, color }}>{value}</p>
+                  </div>
+                ))}
+              </div>
             </div>
+
+            {/* Floating badge - speed */}
+            <motion.div
+              animate={{ y: [-8, 8, -8] }}
+              transition={{ duration: 3, repeat: Infinity, ease: 'easeInOut' }}
+              style={{
+                position: 'absolute', top: 40, right: 0,
+                background: 'rgba(10,10,10,0.6)', backdropFilter: 'blur(20px)',
+                border: '1px solid rgba(255,255,255,0.05)', borderRadius: '12px',
+                padding: '12px 16px', display: 'flex', alignItems: 'center', gap: '12px', zIndex: 2,
+              }}
+            >
+              <span style={{ fontSize: '20px' }}>⚡</span>
+              <div>
+                <p style={{ fontSize: '11px', color: '#d8c3ad', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '2px' }}>Execution Speed</p>
+                <p style={{ fontSize: '18px', fontWeight: 600, color: '#ffc174' }}>&lt;1ms</p>
+              </div>
+            </motion.div>
+
+            {/* Floating badge - profit split */}
+            <motion.div
+              animate={{ y: [8, -8, 8] }}
+              transition={{ duration: 3.5, repeat: Infinity, ease: 'easeInOut', delay: 0.5 }}
+              style={{
+                position: 'absolute', bottom: 80, left: 0,
+                background: 'rgba(10,10,10,0.6)', backdropFilter: 'blur(20px)',
+                border: '1px solid rgba(255,255,255,0.05)', borderRadius: '12px',
+                padding: '12px 16px', display: 'flex', alignItems: 'center', gap: '12px', zIndex: 2,
+              }}
+            >
+              <span style={{ fontSize: '20px' }}>💰</span>
+              <div>
+                <p style={{ fontSize: '11px', color: '#d8c3ad', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '2px' }}>Profit Split</p>
+                <p style={{ fontSize: '18px', fontWeight: 600, color: '#ffc174' }}>Up to 90%</p>
+              </div>
+            </motion.div>
           </motion.div>
         </div>
-
-        {/* Scroll indicator */}
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ delay: 1 }}
-          className="absolute bottom-8 left-1/2 -translate-x-1/2"
-        >
-          <motion.div
-            animate={{ y: [0, 8, 0] }}
-            transition={{ duration: 1.5, repeat: Infinity }}
-            style={{ color: '#9CA3AF', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4 }}
-          >
-            <span style={{ fontSize: '0.7rem', letterSpacing: '0.1em', textTransform: 'uppercase' }}>Scroll</span>
-            <ChevronDown size={16} />
-          </motion.div>
-        </motion.div>
       </div>
     </section>
   )
@@ -402,7 +348,7 @@ export function HeroSection() {
 // TRUST STATISTICS SECTION
 // ============================================================
 const stats = [
-  { value: 50000, label: 'Active Traders', prefix: '', suffix: '+' },
+  { value: 150000, label: 'Funded Traders', prefix: '', suffix: '+' },
   { value: 12500000, label: 'Total Payouts', prefix: '$', suffix: '+' },
   { value: 8500, label: 'Funded Accounts', prefix: '', suffix: '+' },
   { value: 150, label: 'Countries', prefix: '', suffix: '+' },
@@ -414,7 +360,7 @@ export function TrustStats() {
 
   return (
     <section ref={ref} style={{ padding: '80px 0', background: '#111111', borderTop: '1px solid #1a1a1a', borderBottom: '1px solid #1a1a1a' }}>
-      <div className="container">
+      <div style={{ maxWidth: '1536px', margin: '0 auto', padding: '0 24px' }}>
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-8">
           {stats.map((stat, i) => (
             <motion.div
@@ -424,12 +370,12 @@ export function TrustStats() {
               transition={{ duration: 0.5, delay: i * 0.1 }}
               style={{ textAlign: 'center' }}
             >
-              <div className="stat-value" style={{ fontSize: '2.5rem', color: '#D4AF37', marginBottom: '8px' }}>
+              <div style={{ fontSize: '2.5rem', color: '#ffc174', fontWeight: 800, marginBottom: '8px', fontFamily: 'JetBrains Mono, monospace' }}>
                 {inView && (
                   <AnimatedCounter value={stat.value} prefix={stat.prefix} suffix={stat.suffix} />
                 )}
               </div>
-              <p className="stat-label" style={{ fontSize: '0.9rem' }}>{stat.label}</p>
+              <p style={{ fontSize: '0.9rem', color: '#d8c3ad' }}>{stat.label}</p>
             </motion.div>
           ))}
         </div>

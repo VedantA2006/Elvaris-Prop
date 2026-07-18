@@ -108,7 +108,7 @@ export default function PublicChallengesPage() {
                 <div style={{ textAlign: 'center', marginBottom: '32px' }}>
                   <p style={{ fontSize: '2.5rem', fontWeight: 800, color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}>
                     ${currentPricing?.price}
-                    {currentPricing?.originalPrice > currentPricing?.price && (
+                    {currentPricing?.originalPrice != null && currentPricing?.price != null && currentPricing.originalPrice > currentPricing.price && (
                       <span style={{ fontSize: '1.2rem', color: '#6B7280', textDecoration: 'line-through', fontWeight: 400 }}>
                         ${currentPricing.originalPrice}
                       </span>

@@ -76,7 +76,7 @@ export async function POST(request: NextRequest) {
     }
 
     const kycData = {
-      documents,
+      documents: documents as any[],
       status: 'pending' as const,
       submittedAt: new Date(),
     }

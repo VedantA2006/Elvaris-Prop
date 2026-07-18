@@ -103,7 +103,7 @@ export default function AccountMetricsPage() {
                   <Tooltip 
                     contentStyle={{ background: '#111', border: '1px solid #333', borderRadius: '8px' }}
                     itemStyle={{ color: '#D4AF37', fontWeight: 700 }}
-                    formatter={(val: number) => formatCurrency(val)}
+                    formatter={(val: any) => formatCurrency(val as number)}
                   />
                   <Area type="monotone" dataKey="equity" stroke="#D4AF37" strokeWidth={2} fillOpacity={1} fill="url(#equityGrad)" />
                 </AreaChart>
