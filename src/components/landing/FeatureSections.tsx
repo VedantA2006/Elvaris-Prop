@@ -494,21 +494,67 @@ export function LivePayoutFeed() {
               animate={inView ? { opacity: 1, scale: 1 } : {}}
               transition={{ delay: i * 0.06 }}
               style={{
-                background: '#0A0A0A', border: '1px solid #1a1a1a',
-                borderRadius: '12px', padding: '16px',
-                display: 'flex', alignItems: 'center', gap: '12px',
+                background: 'linear-gradient(135deg, #0A0A0A 0%, #151515 100%)', 
+                border: '1px solid rgba(212,175,55,0.15)',
+                borderTop: '3px solid #D4AF37',
+                borderRadius: '8px', 
+                padding: '24px 20px',
+                position: 'relative',
+                overflow: 'hidden',
+                textAlign: 'center',
+                boxShadow: '0 10px 30px -10px rgba(0,0,0,0.5)'
               }}
             >
-              <div style={{ width: 40, height: 40, borderRadius: '50%', background: 'rgba(212,175,55,0.1)', border: '1px solid rgba(212,175,55,0.2)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, fontSize: '1.2rem' }}>
-                {payout.country}
+              {/* Subtle watermark */}
+              <div style={{
+                position: 'absolute',
+                top: '50%', left: '50%',
+                transform: 'translate(-50%, -50%)',
+                opacity: 0.02,
+                fontSize: '10rem',
+                pointerEvents: 'none'
+              }}>
+                🏆
               </div>
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <p style={{ fontWeight: 600, color: '#fff', fontSize: '0.9rem', marginBottom: '2px' }}>{payout.name}</p>
-                <p style={{ fontSize: '0.75rem', color: '#6B7280' }}>{payout.time}</p>
+              
+              <p style={{ 
+                color: '#D4AF37', 
+                fontSize: '0.65rem', 
+                fontWeight: 700, 
+                letterSpacing: '0.15em', 
+                textTransform: 'uppercase',
+                marginBottom: '16px' 
+              }}>
+                Certificate of Payout
+              </p>
+              
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', marginBottom: '8px' }}>
+                <span style={{ fontSize: '1.2rem' }}>{payout.country}</span>
+                <h3 style={{ 
+                  color: '#fff', 
+                  fontSize: '1.2rem', 
+                  fontWeight: 600,
+                  margin: 0
+                }}>{payout.name}</h3>
               </div>
-              <span style={{ fontWeight: 700, color: '#00C853', fontSize: '0.95rem', flexShrink: 0 }}>
+              
+              <div style={{ margin: '16px 0', borderBottom: '1px dashed rgba(255,255,255,0.1)' }} />
+              
+              <p style={{ fontSize: '0.75rem', color: '#888', marginBottom: '4px', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Payout Amount</p>
+              <p style={{ 
+                color: '#00C853', 
+                fontSize: '2rem', 
+                fontWeight: 700,
+                letterSpacing: '-0.02em',
+                marginBottom: '16px'
+              }}>
                 {payout.amount}
-              </span>
+              </p>
+              
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.7rem', color: '#666', borderTop: '1px solid rgba(255,255,255,0.05)', paddingTop: '12px' }}>
+                <span style={{ fontWeight: 600 }}>ELVARIS FUNDING</span>
+                <span>{payout.time}</span>
+              </div>
             </motion.div>
           ))}
         </div>

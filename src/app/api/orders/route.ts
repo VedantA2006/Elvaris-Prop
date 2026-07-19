@@ -115,8 +115,8 @@ export async function POST(request: NextRequest) {
       await order.save()
 
       // Import webhook logic
-      const { assignTradingAccount } = await import('@/app/api/webhooks/nowpayments/route')
-      await assignTradingAccount(order)
+      const { assignPoolAccount } = await import('@/app/api/webhooks/nowpayments/route')
+      await assignPoolAccount(order)
     } else {
       // Create NOWPayments invoice
       const invoice = await createInvoice({

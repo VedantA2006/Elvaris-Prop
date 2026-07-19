@@ -6,6 +6,7 @@ import { motion } from 'framer-motion'
 import { Briefcase, Search, Filter, Download, MoreVertical, CheckCircle2, Clock, Plus, X, Loader2 } from 'lucide-react'
 import { formatCurrency, formatDate } from '@/lib/utils'
 import { useState } from 'react'
+import { toast } from '@/components/ui/toaster'
 
 export default function AdminAccountsPage() {
   const { data, isLoading, refetch } = useQuery({
@@ -23,6 +24,17 @@ export default function AdminAccountsPage() {
     accountSize: 5000,
     platform: 'cTrader',
     server: 'Elvaris-Live',
+  })
+
+  const [showTradeModal, setShowTradeModal] = useState(false)
+  const [selectedAccount, setSelectedAccount] = useState<any>(null)
+  const [tradeForm, setTradeForm] = useState({
+    symbol: 'EURUSD',
+    type: 'BUY',
+    volume: 1,
+    openPrice: 1.0500,
+    closePrice: 1.0550,
+    pnl: 50,
   })
 
   const handleGenerateCredentials = () => {
@@ -48,6 +60,42 @@ export default function AdminAccountsPage() {
       refetch()
     } catch (error) {
       alert('Failed to add account to pool')
+    } finally {
+      setIsSubmitting(false)
+    }
+  }
+
+  const handleAddTrade = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!selectedAccount) return
+    setIsSubmitting(true)
+    try {
+      await axios.post(`/api/admin/accounts/${selectedAccount._id}/trades`, {
+        action: 'add',
+        trade: tradeForm
+      })
+      toast({ title: 'Trade added successfully', variant: 'success' })
+      setShowTradeModal(false)
+      refetch()
+    } catch (error) {
+      toast({ title: 'Failed to add trade', variant: 'destructive' })
+    } finally {
+      setIsSubmitting(false)
+    }
+  }
+
+  const handleClearTrades = async () => {
+    if (!selectedAccount || !confirm('Are you sure you want to clear all trades?')) return
+    setIsSubmitting(true)
+    try {
+      await axios.post(`/api/admin/accounts/${selectedAccount._id}/trades`, {
+        action: 'clear'
+      })
+      toast({ title: 'Trades cleared', variant: 'success' })
+      setShowTradeModal(false)
+      refetch()
+    } catch (error) {
+      toast({ title: 'Failed to clear trades', variant: 'destructive' })
     } finally {
       setIsSubmitting(false)
     }
@@ -193,8 +241,14 @@ export default function AdminAccountsPage() {
                     </span>
                   </td>
                   <td style={{ padding: '16px 20px', textAlign: 'right' }}>
-                    <button style={{ background: 'none', border: 'none', color: '#6B7280', cursor: 'pointer' }}>
-                      <MoreVertical size={18} />
+                    <button 
+                      onClick={() => {
+                        setSelectedAccount(acc)
+                        setShowTradeModal(true)
+                      }}
+                      style={{ background: '#222', border: '1px solid rgba(255,255,255,0.1)', color: '#fff', padding: '6px 12px', borderRadius: '6px', fontSize: '0.75rem', cursor: 'pointer' }}
+                    >
+                      Manage Trades
                     </button>
                   </td>
                 </motion.tr>
@@ -267,6 +321,66 @@ export default function AdminAccountsPage() {
               <button type="submit" disabled={isSubmitting} style={{ width: '100%', padding: '14px', borderRadius: '8px', background: '#D4AF37', border: 'none', color: '#050505', fontSize: '1rem', fontWeight: 600, cursor: isSubmitting ? 'not-allowed' : 'pointer', display: 'flex', justifyContent: 'center', marginTop: '8px' }}>
                 {isSubmitting ? <Loader2 className="animate-spin" /> : 'Add to Inventory'}
               </button>
+            </form>
+          </motion.div>
+        </div>
+      )}
+
+      {/* Manage Trades Modal */}
+      {showTradeModal && selectedAccount && (
+        <div style={{ position: 'fixed', inset: 0, zIndex: 50, background: 'rgba(0,0,0,0.8)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} style={{ background: '#111', border: '1px solid #1a1a1a', borderRadius: '16px', width: '100%', maxWidth: '500px', padding: '24px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px' }}>
+              <div>
+                <h2 style={{ fontSize: '1.2rem', fontWeight: 600, color: '#fff' }}>Add Manual Trade</h2>
+                <p style={{ fontSize: '0.8rem', color: '#A1A1AA' }}>Account: {selectedAccount.accountNumber}</p>
+              </div>
+              <button onClick={() => setShowTradeModal(false)} style={{ background: 'none', border: 'none', color: '#A1A1AA', cursor: 'pointer' }}><X size={20} /></button>
+            </div>
+            
+            <form onSubmit={handleAddTrade} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.8rem', color: '#A1A1AA', marginBottom: '6px' }}>Symbol</label>
+                  <input className="input-field" value={tradeForm.symbol} onChange={e => setTradeForm({...tradeForm, symbol: e.target.value})} style={{ width: '100%', background: '#050505', border: '1px solid #222', borderRadius: '8px', padding: '10px', color: '#fff' }} />
+                </div>
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.8rem', color: '#A1A1AA', marginBottom: '6px' }}>Type</label>
+                  <select className="input-field" value={tradeForm.type} onChange={e => setTradeForm({...tradeForm, type: e.target.value})} style={{ width: '100%', background: '#050505', border: '1px solid #222', borderRadius: '8px', padding: '10px', color: '#fff' }}>
+                    <option value="BUY">BUY</option>
+                    <option value="SELL">SELL</option>
+                  </select>
+                </div>
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '16px' }}>
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.8rem', color: '#A1A1AA', marginBottom: '6px' }}>Volume</label>
+                  <input type="number" step="0.01" className="input-field" value={tradeForm.volume} onChange={e => setTradeForm({...tradeForm, volume: Number(e.target.value)})} style={{ width: '100%', background: '#050505', border: '1px solid #222', borderRadius: '8px', padding: '10px', color: '#fff' }} />
+                </div>
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.8rem', color: '#A1A1AA', marginBottom: '6px' }}>Open Price</label>
+                  <input type="number" step="0.00001" className="input-field" value={tradeForm.openPrice} onChange={e => setTradeForm({...tradeForm, openPrice: Number(e.target.value)})} style={{ width: '100%', background: '#050505', border: '1px solid #222', borderRadius: '8px', padding: '10px', color: '#fff' }} />
+                </div>
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.8rem', color: '#A1A1AA', marginBottom: '6px' }}>Close Price</label>
+                  <input type="number" step="0.00001" className="input-field" value={tradeForm.closePrice} onChange={e => setTradeForm({...tradeForm, closePrice: Number(e.target.value)})} style={{ width: '100%', background: '#050505', border: '1px solid #222', borderRadius: '8px', padding: '10px', color: '#fff' }} />
+                </div>
+              </div>
+
+              <div>
+                <label style={{ display: 'block', fontSize: '0.8rem', color: '#A1A1AA', marginBottom: '6px' }}>Profit/Loss (USD)</label>
+                <input type="number" step="0.01" className="input-field" value={tradeForm.pnl} onChange={e => setTradeForm({...tradeForm, pnl: Number(e.target.value)})} style={{ width: '100%', background: '#050505', border: '1px solid #222', borderRadius: '8px', padding: '10px', color: '#fff' }} />
+              </div>
+              
+              <div style={{ display: 'flex', gap: '12px', marginTop: '8px' }}>
+                <button type="button" onClick={handleClearTrades} disabled={isSubmitting} style={{ flex: 1, padding: '14px', borderRadius: '8px', background: 'transparent', border: '1px solid rgba(255,82,82,0.3)', color: '#FF5252', fontSize: '1rem', fontWeight: 600, cursor: isSubmitting ? 'not-allowed' : 'pointer' }}>
+                  Clear All Trades
+                </button>
+                <button type="submit" disabled={isSubmitting} style={{ flex: 2, padding: '14px', borderRadius: '8px', background: '#D4AF37', border: 'none', color: '#050505', fontSize: '1rem', fontWeight: 600, cursor: isSubmitting ? 'not-allowed' : 'pointer', display: 'flex', justifyContent: 'center' }}>
+                  {isSubmitting ? <Loader2 className="animate-spin" /> : 'Push Trade'}
+                </button>
+              </div>
             </form>
           </motion.div>
         </div>

@@ -70,7 +70,9 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
       profit: analytics.profitLoss,
       dailyDrawdown: analytics.dailyDrawdown,
       maxDrawdown: analytics.maxDrawdown,
-      lastSync: new Date()
+      lastSync: new Date(),
+      trades: account.metrics?.trades || [],
+      openPositions: account.metrics?.openPositions || [],
     }
     await account.save()
 

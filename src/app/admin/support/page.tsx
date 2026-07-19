@@ -9,12 +9,37 @@ import { useQuery } from '@tanstack/react-query'
 import axios from 'axios'
 
 export default function AdminSupportPage() {
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, refetch } = useQuery({
     queryKey: ['admin-tickets'],
-    queryFn: () => axios.get('/api/admin/tickets').then(r => r.data),
+    queryFn: () => axios.get('/api/support').then(r => r.data),
   })
 
   const tickets = data?.tickets || []
+  
+  const [selectedTicket, setSelectedTicket] = useState<any>(null)
+  const [replyMessage, setReplyMessage] = useState('')
+  const [ticketStatus, setTicketStatus] = useState('open')
+  const [isReplying, setIsReplying] = useState(false)
+
+  const handleReply = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!selectedTicket || !replyMessage) return
+    setIsReplying(true)
+    try {
+      await axios.patch('/api/support', {
+        ticketId: selectedTicket._id,
+        message: replyMessage,
+        status: ticketStatus
+      })
+      refetch()
+      setSelectedTicket(null)
+      setReplyMessage('')
+    } catch (error) {
+      console.error('Failed to reply', error)
+    } finally {
+      setIsReplying(false)
+    }
+  }
 
   return (
     <div style={{ paddingBottom: '64px' }}>
@@ -128,7 +153,7 @@ export default function AdminSupportPage() {
                     </div>
                   </td>
                   <td style={{ padding: '16px 20px' }}>
-                    <span style={{ color: '#A1A1AA', fontSize: '0.875rem' }}>{ticket.user?.email}</span>
+                    <span style={{ color: '#A1A1AA', fontSize: '0.875rem' }}>{ticket.userId?.email}</span>
                   </td>
                   <td style={{ padding: '16px 20px' }}>
                     <span style={{ 
@@ -151,7 +176,7 @@ export default function AdminSupportPage() {
                     </span>
                   </td>
                   <td style={{ padding: '16px 20px', textAlign: 'right' }}>
-                    <button style={{ background: '#D4AF37', border: 'none', color: '#050505', padding: '6px 16px', borderRadius: '6px', fontSize: '0.8rem', fontWeight: 600, cursor: 'pointer' }}>
+                    <button onClick={() => { setSelectedTicket(ticket); setTicketStatus(ticket.status) }} style={{ background: '#D4AF37', border: 'none', color: '#050505', padding: '6px 16px', borderRadius: '6px', fontSize: '0.8rem', fontWeight: 600, cursor: 'pointer' }}>
                       Reply
                     </button>
                   </td>
@@ -161,6 +186,49 @@ export default function AdminSupportPage() {
           </table>
         </div>
       </div>
+      
+      {/* Reply Modal */}
+      {selectedTicket && (
+        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.8)', zIndex: 100, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <div style={{ background: '#111', width: '500px', borderRadius: '16px', border: '1px solid rgba(255,255,255,0.1)', padding: '24px' }}>
+            <h3 style={{ color: '#fff', fontSize: '1.2rem', marginBottom: '16px', fontWeight: 700 }}>Reply to {selectedTicket.ticketId}</h3>
+            
+            <div style={{ maxHeight: '300px', overflowY: 'auto', marginBottom: '16px', padding: '16px', background: '#050505', borderRadius: '8px' }}>
+              {selectedTicket.messages.map((msg: any, i: number) => (
+                <div key={i} style={{ marginBottom: '12px', textAlign: msg.senderRole === 'admin' ? 'right' : 'left' }}>
+                  <div style={{ display: 'inline-block', background: msg.senderRole === 'admin' ? '#D4AF37' : '#222', color: msg.senderRole === 'admin' ? '#000' : '#fff', padding: '10px 14px', borderRadius: '12px', maxWidth: '80%', fontSize: '0.9rem' }}>
+                    {msg.message}
+                  </div>
+                  <div style={{ fontSize: '0.7rem', color: '#6B7280', marginTop: '4px' }}>
+                    {msg.senderRole === 'admin' ? 'Support Agent' : selectedTicket.userId?.email} • {formatDate(msg.createdAt, 'short')}
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <form onSubmit={handleReply}>
+              <div style={{ marginBottom: '16px' }}>
+                <label style={{ display: 'block', color: '#A1A1AA', fontSize: '0.85rem', marginBottom: '8px' }}>Update Status</label>
+                <select value={ticketStatus} onChange={e => setTicketStatus(e.target.value)} style={{ width: '100%', padding: '10px', background: '#050505', border: '1px solid rgba(255,255,255,0.1)', color: '#fff', borderRadius: '8px', outline: 'none' }}>
+                  <option value="open">Open</option>
+                  <option value="pending">Pending</option>
+                  <option value="closed">Closed</option>
+                </select>
+              </div>
+
+              <div style={{ marginBottom: '24px' }}>
+                <label style={{ display: 'block', color: '#A1A1AA', fontSize: '0.85rem', marginBottom: '8px' }}>Your Reply</label>
+                <textarea required value={replyMessage} onChange={e => setReplyMessage(e.target.value)} style={{ width: '100%', padding: '12px', background: '#050505', border: '1px solid rgba(255,255,255,0.1)', color: '#fff', borderRadius: '8px', outline: 'none', minHeight: '100px' }} placeholder="Type response..." />
+              </div>
+
+              <div style={{ display: 'flex', gap: '12px' }}>
+                <button type="button" onClick={() => setSelectedTicket(null)} style={{ flex: 1, padding: '12px', background: 'transparent', border: '1px solid rgba(255,255,255,0.1)', color: '#fff', borderRadius: '8px', cursor: 'pointer' }}>Cancel</button>
+                <button type="submit" disabled={isReplying} style={{ flex: 1, padding: '12px', background: '#D4AF37', border: 'none', color: '#000', borderRadius: '8px', fontWeight: 600, cursor: isReplying ? 'not-allowed' : 'pointer' }}>{isReplying ? 'Sending...' : 'Send Reply'}</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

@@ -50,8 +50,8 @@ async function testOrder() {
     order.status = 'paid'
     await order.save()
     
-    const { assignTradingAccount } = await import('../src/app/api/webhooks/nowpayments/route')
-    await assignTradingAccount(order)
+    const { assignPoolAccount } = await import('../src/app/api/webhooks/nowpayments/route')
+    await assignPoolAccount(order)
     
     console.log('Order simulation successful.')
   } catch (err) {

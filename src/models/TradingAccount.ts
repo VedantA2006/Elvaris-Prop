@@ -21,6 +21,8 @@ export interface ITradingAccount extends Document {
   addedBy: mongoose.Types.ObjectId
   phase: number
   equity: number
+  contractSigned: boolean
+  contractSignedAt?: Date
   // ── Legacy cTrader fields ─────────────────────────────
   ctraderAccountId?: string
   ctraderAccessToken?: string
@@ -53,6 +55,8 @@ export interface ITradingAccount extends Document {
     dailyDrawdown: number
     maxDrawdown: number
     lastSync: Date
+    trades: any[]
+    openPositions: any[]
   }
   createdAt: Date
   updatedAt: Date
@@ -83,6 +87,8 @@ const TradingAccountSchema = new Schema<ITradingAccount>(
     addedBy: { type: Schema.Types.ObjectId, ref: 'User', required: true },
     phase: { type: Number, default: 1 },
     equity: { type: Number, default: 0 },
+    contractSigned: { type: Boolean, default: false },
+    contractSignedAt: { type: Date },
     // ── Legacy cTrader ───────────────────────────────────
     ctraderAccountId: { type: String },
     ctraderAccessToken: { type: String, select: false },
@@ -115,6 +121,8 @@ const TradingAccountSchema = new Schema<ITradingAccount>(
       dailyDrawdown: { type: Number, default: 0 },
       maxDrawdown: { type: Number, default: 0 },
       lastSync: { type: Date },
+      trades: { type: [Schema.Types.Mixed], default: [] },
+      openPositions: { type: [Schema.Types.Mixed], default: [] },
     },
   },
   { timestamps: true }

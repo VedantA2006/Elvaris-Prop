@@ -7,10 +7,12 @@ import { motion } from 'framer-motion'
 import {
   ArrowLeft, TrendingUp, TrendingDown, Activity, DollarSign, Target,
   ShieldAlert, BarChart3, Clock, AlertCircle, Wifi, WifiOff, RefreshCw,
-  ChevronRight, Layers
+  ChevronRight, Layers, CheckCircle2
 } from 'lucide-react'
 import { formatCurrency } from '@/lib/utils'
 import { format } from 'date-fns'
+import { useState } from 'react'
+import { toast } from '@/components/ui/toaster'
 
 // ── Metric Card Component ─────────────────────────────────────────────────────
 
@@ -80,6 +82,21 @@ export default function DetailedChallengeDashboard() {
     )
   }
 
+  const [isSigning, setIsSigning] = useState(false)
+
+  const handleSignContract = async () => {
+    setIsSigning(true)
+    try {
+      await axios.post(`/api/dashboard/accounts/${accountId}/sign-contract`)
+      toast({ title: 'Contract Signed', description: 'Your trading account is now active!', variant: 'success' })
+      refetch()
+    } catch (err: any) {
+      toast({ title: 'Failed to sign contract', description: err.response?.data?.error || err.message, variant: 'destructive' })
+    } finally {
+      setIsSigning(false)
+    }
+  }
+
   const { account } = data
   const { metrics, challengeName, dataSource } = account
   const isLive = dataSource === 'bybit_live'
@@ -129,7 +146,36 @@ export default function DetailedChallengeDashboard() {
         </div>
       </div>
 
-      {/* ── 4 Main Metric Cards ─────────────────────────────────── */}
+      {account.status === 'assigned' && !account.contractSigned ? (
+        <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="card-premium" style={{ padding: '40px', textAlign: 'center', maxWidth: '600px', margin: '0 auto' }}>
+          <div style={{ background: 'rgba(212,175,55,0.1)', width: '80px', height: '80px', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 24px' }}>
+            <Target size={40} color="#D4AF37" />
+          </div>
+          <h2 style={{ fontSize: '1.8rem', fontWeight: 800, color: '#fff', marginBottom: '16px' }}>Action Required: Sign Contract</h2>
+          <p style={{ color: '#A1A1AA', fontSize: '1rem', lineHeight: '1.6', marginBottom: '32px' }}>
+            Your <strong>{formatCurrency(account.accountSize)} {challengeName}</strong> account has been successfully allocated. Before you can receive your trading credentials and begin trading, you must review and sign the Elvaris Trading Agreement.
+          </p>
+          <div style={{ background: '#1a1a1a', padding: '24px', borderRadius: '12px', textAlign: 'left', marginBottom: '32px', border: '1px solid #222' }}>
+            <h3 style={{ fontSize: '1.1rem', color: '#fff', marginBottom: '12px' }}>Trading Agreement Terms</h3>
+            <ul style={{ color: '#A1A1AA', fontSize: '0.9rem', paddingLeft: '20px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              <li>I will not share my account credentials with third parties.</li>
+              <li>I will adhere to the maximum drawdown and daily loss limits.</li>
+              <li>I understand that breaching any rule will result in immediate termination of the account.</li>
+              <li>I confirm that all trading will be executed manually or via approved EAs only.</li>
+            </ul>
+          </div>
+          <button 
+            onClick={handleSignContract}
+            disabled={isSigning}
+            style={{ background: '#D4AF37', color: '#050505', border: 'none', padding: '16px 32px', borderRadius: '8px', fontSize: '1.1rem', fontWeight: 700, cursor: isSigning ? 'not-allowed' : 'pointer', width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}
+          >
+            {isSigning ? <RefreshCw className="animate-spin" size={20} /> : <CheckCircle2 size={20} />}
+            {isSigning ? 'Signing Contract...' : 'I Agree & Sign Contract'}
+          </button>
+        </motion.div>
+      ) : (
+        <>
+          {/* ── 4 Main Metric Cards ─────────────────────────────────── */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-6">
         <MetricCard title="Balance" value={formatCurrency(metrics.balance)} icon={<DollarSign size={20} color="#D4AF37" />} delay={0} subtitle="Account balance" />
         <MetricCard title="Equity" value={formatCurrency(metrics.equity)} color={equityColor} icon={<Activity size={20} color="#D4AF37" />} delay={0.05}
@@ -285,6 +331,8 @@ export default function DetailedChallengeDashboard() {
           </div>
         )}
       </motion.div>
+      </>
+      )}
     </div>
   )
 }

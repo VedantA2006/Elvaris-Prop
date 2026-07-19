@@ -8,12 +8,37 @@ import { Shield, Clock, CheckCircle, XCircle, Search, FileText, AlertTriangle, E
 import { formatDate } from '@/lib/utils'
 
 export default function AdminKYCPage() {
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, refetch } = useQuery({
     queryKey: ['admin-kyc'],
     queryFn: () => axios.get('/api/admin/kyc').then(r => r.data),
   })
 
+  const kycs = data?.kycs || []
   const [selectedKyc, setSelectedKyc] = useState<any>(null)
+  const [rejectionReason, setRejectionReason] = useState('')
+  const [isProcessing, setIsProcessing] = useState(false)
+
+  const handleAction = async (action: 'approve' | 'reject') => {
+    if (!selectedKyc) return
+    if (action === 'reject' && !rejectionReason) return alert('Please provide a rejection reason')
+    
+    setIsProcessing(true)
+    try {
+      await axios.patch('/api/admin/kyc', {
+        kycId: selectedKyc._id,
+        action,
+        rejectionReason: action === 'reject' ? rejectionReason : undefined
+      })
+      refetch()
+      setSelectedKyc(null)
+      setRejectionReason('')
+    } catch (err) {
+      console.error(err)
+      alert('Failed to process KYC')
+    } finally {
+      setIsProcessing(false)
+    }
+  }
 
   return (
     <div style={{ paddingBottom: '64px', display: 'flex', gap: '24px' }}>
@@ -58,13 +83,13 @@ export default function AdminKYCPage() {
           <div style={{ maxHeight: selectedKyc ? '600px' : 'auto', overflowY: 'auto' }} className="custom-scrollbar">
             {isLoading ? (
               <div style={{ padding: '32px', textAlign: 'center', color: '#6B7280' }}>Loading queue...</div>
-            ) : (data?.documents || []).length === 0 ? (
+            ) : kycs.length === 0 ? (
               <div style={{ padding: '48px 24px', textAlign: 'center', color: '#6B7280' }}>
                 <Shield size={48} color="rgba(255,255,255,0.05)" style={{ margin: '0 auto 16px' }} />
                 <p>No KYC documents pending review.</p>
               </div>
             ) : (
-              (data?.documents || []).map((doc: any) => (
+              kycs.map((doc: any) => (
                 <div 
                   key={doc._id}
                   onClick={() => setSelectedKyc(doc)}
@@ -84,14 +109,14 @@ export default function AdminKYCPage() {
                     </div>
                     <div>
                       <p style={{ color: '#fff', fontWeight: 600, fontSize: '0.9rem' }}>{doc.userId?.firstName} {doc.userId?.lastName}</p>
-                      <p style={{ color: '#A1A1AA', fontSize: '0.8rem', textTransform: 'capitalize' }}>{doc.documentType}</p>
+                      <p style={{ color: '#A1A1AA', fontSize: '0.8rem', textTransform: 'capitalize' }}>ID & Selfie Uploaded</p>
                     </div>
                   </div>
                   <div style={{ textAlign: 'right' }}>
                     <span style={{ padding: '4px 8px', borderRadius: '4px', fontSize: '0.7rem', fontWeight: 600, textTransform: 'uppercase', background: doc.status === 'pending' ? 'rgba(255,179,0,0.1)' : doc.status === 'approved' ? 'rgba(0,200,83,0.1)' : 'rgba(255,82,82,0.1)', color: doc.status === 'pending' ? '#FFB300' : doc.status === 'approved' ? '#00C853' : '#FF5252' }}>
                       {doc.status}
                     </span>
-                    <p style={{ color: '#6B7280', fontSize: '0.75rem', marginTop: '4px' }}>{formatDate(doc.createdAt, 'short')}</p>
+                    <p style={{ color: '#6B7280', fontSize: '0.75rem', marginTop: '4px' }}>{formatDate(doc.submittedAt || doc.createdAt, 'short')}</p>
                   </div>
                 </div>
               ))
@@ -125,30 +150,33 @@ export default function AdminKYCPage() {
                     <p style={{ color: '#fff', fontSize: '0.9rem', fontWeight: 500 }}>{selectedKyc.userId?.firstName} {selectedKyc.userId?.lastName}</p>
                   </div>
                   <div>
-                    <p style={{ color: '#A1A1AA', fontSize: '0.75rem', textTransform: 'uppercase', marginBottom: '4px' }}>Document Type</p>
-                    <p style={{ color: '#fff', fontSize: '0.9rem', fontWeight: 500, textTransform: 'capitalize' }}>{selectedKyc.documentType}</p>
+                    <p style={{ color: '#A1A1AA', fontSize: '0.75rem', textTransform: 'uppercase', marginBottom: '4px' }}>Documents</p>
+                    <p style={{ color: '#fff', fontSize: '0.9rem', fontWeight: 500, textTransform: 'capitalize' }}>{selectedKyc.documents?.length || 0} Files</p>
                   </div>
                   <div>
                     <p style={{ color: '#A1A1AA', fontSize: '0.75rem', textTransform: 'uppercase', marginBottom: '4px' }}>Submitted</p>
-                    <p style={{ color: '#fff', fontSize: '0.85rem', fontWeight: 500 }}>{formatDate(selectedKyc.createdAt, 'long')}</p>
+                    <p style={{ color: '#fff', fontSize: '0.85rem', fontWeight: 500 }}>{formatDate(selectedKyc.submittedAt || selectedKyc.createdAt, 'long')}</p>
                   </div>
                 </div>
 
-                {/* The actual document image (placeholder for real URL) */}
-                <div style={{ width: '100%', height: '300px', background: '#050505', borderRadius: '12px', border: '1px solid rgba(255,255,255,0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center', position: 'relative', overflow: 'hidden', marginBottom: '24px' }}>
-                  {selectedKyc.documentUrl ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={selectedKyc.documentUrl} alt="KYC Document" style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain' }} />
-                  ) : (
-                    <div style={{ textAlign: 'center', color: '#6B7280' }}>
-                      <Eye size={32} style={{ margin: '0 auto 12px', opacity: 0.5 }} />
-                      <p style={{ fontSize: '0.85rem' }}>Secure Document Viewer</p>
+                {/* The actual document images */}
+                {selectedKyc.documents?.map((doc: any, i: number) => (
+                  <div key={i} style={{ width: '100%', minHeight: '300px', background: '#050505', borderRadius: '12px', border: '1px solid rgba(255,255,255,0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center', position: 'relative', overflow: 'hidden', marginBottom: '24px' }}>
+                    {doc.url.endsWith('.pdf') ? (
+                      <div style={{ textAlign: 'center', color: '#6B7280', padding: '24px' }}>
+                         <FileText size={32} style={{ margin: '0 auto 12px' }} />
+                         <p>PDF Document</p>
+                         <a href={doc.url} target="_blank" rel="noopener noreferrer" style={{ color: '#3B82F6', display: 'block', marginTop: '8px' }}>Open PDF in new tab</a>
+                      </div>
+                    ) : (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={doc.url} alt="KYC Document" style={{ maxWidth: '100%', maxHeight: '400px', objectFit: 'contain' }} />
+                    )}
+                    <div style={{ position: 'absolute', top: 12, right: 12, padding: '4px 10px', background: 'rgba(0,0,0,0.6)', backdropFilter: 'blur(4px)', borderRadius: '6px', color: '#fff', fontSize: '0.75rem', border: '1px solid rgba(255,255,255,0.1)', textTransform: 'uppercase' }}>
+                      {doc.type}
                     </div>
-                  )}
-                  <div style={{ position: 'absolute', top: 12, right: 12, padding: '4px 10px', background: 'rgba(0,0,0,0.6)', backdropFilter: 'blur(4px)', borderRadius: '6px', color: '#fff', fontSize: '0.75rem', border: '1px solid rgba(255,255,255,0.1)' }}>
-                    Front Side
                   </div>
-                </div>
+                ))}
 
                 <div style={{ padding: '16px', background: 'rgba(255,179,0,0.05)', border: '1px solid rgba(255,179,0,0.1)', borderRadius: '12px', display: 'flex', gap: '12px', alignItems: 'flex-start' }}>
                   <AlertTriangle size={18} color="#FFB300" style={{ marginTop: '2px' }} />
@@ -166,15 +194,14 @@ export default function AdminKYCPage() {
               {/* Approval Controls */}
               {selectedKyc.status === 'pending' && (
                 <div style={{ padding: '24px', borderTop: '1px solid rgba(255,255,255,0.06)', background: 'rgba(255,255,255,0.01)', display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                  <button style={{ width: '100%', padding: '14px', borderRadius: '8px', background: 'rgba(0,200,83,0.1)', border: '1px solid rgba(0,200,83,0.2)', color: '#00C853', fontSize: '0.9rem', fontWeight: 600, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}>
+                  <input type="text" value={rejectionReason} onChange={e => setRejectionReason(e.target.value)} placeholder="Rejection reason (if rejecting)..." style={{ width: '100%', padding: '12px', background: '#050505', border: '1px solid rgba(255,255,255,0.1)', color: '#fff', borderRadius: '8px', outline: 'none' }} />
+                  
+                  <button onClick={() => handleAction('approve')} disabled={isProcessing} style={{ width: '100%', padding: '14px', borderRadius: '8px', background: 'rgba(0,200,83,0.1)', border: '1px solid rgba(0,200,83,0.2)', color: '#00C853', fontSize: '0.9rem', fontWeight: 600, cursor: isProcessing ? 'not-allowed' : 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}>
                     <CheckCircle size={18} /> Approve Document
                   </button>
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
-                    <button style={{ padding: '12px', borderRadius: '8px', background: 'rgba(255,82,82,0.1)', border: '1px solid rgba(255,82,82,0.2)', color: '#FF5252', fontSize: '0.9rem', fontWeight: 600, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}>
-                      <XCircle size={16} /> Reject
-                    </button>
-                    <button style={{ padding: '12px', borderRadius: '8px', background: '#171717', border: '1px solid rgba(255,255,255,0.1)', color: '#A1A1AA', fontSize: '0.9rem', fontWeight: 500, cursor: 'pointer' }}>
-                      Request More Info
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: '12px' }}>
+                    <button onClick={() => handleAction('reject')} disabled={isProcessing} style={{ padding: '12px', borderRadius: '8px', background: 'rgba(255,82,82,0.1)', border: '1px solid rgba(255,82,82,0.2)', color: '#FF5252', fontSize: '0.9rem', fontWeight: 600, cursor: isProcessing ? 'not-allowed' : 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}>
+                      <XCircle size={16} /> Reject with Reason
                     </button>
                   </div>
                 </div>
